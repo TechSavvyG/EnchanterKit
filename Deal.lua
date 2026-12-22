@@ -538,11 +538,11 @@ function EB.RefreshDeal()
 				portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
 				portrait:SetTexCoord(c[1], c[2], c[3], c[4])
 			else
-				portrait:SetTexture("Interface\\AddOns\\EnchantBroker\\Crystal.tga")
+				portrait:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\Crystal.tga")
 				portrait:SetTexCoord(0, 1, 0, 1)
 			end
 		elseif win.SetPortraitToAsset then
-			win:SetPortraitToAsset("Interface\\AddOns\\EnchantBroker\\Crystal.tga")
+			win:SetPortraitToAsset("Interface\\AddOns\\" .. ADDON .. "\\Crystal.tga")
 		end
 	end
 	D.name:SetText(short(name))

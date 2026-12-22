@@ -534,7 +534,7 @@ local function build()
 	end)
 	EB.ClosesWithWindows(hub)
 	if hub.SetTitle then hub:SetTitle("Enchanter Kit") end
-	if hub.SetPortraitToAsset then hub:SetPortraitToAsset("Interface\\AddOns\\EnchantBroker\\Crystal.tga") end
+	if hub.SetPortraitToAsset then hub:SetPortraitToAsset("Interface\\AddOns\\" .. ADDON .. "\\Crystal.tga") end
 	if type(hub.Inset) == "table" then
 		hub.Inset:ClearAllPoints()
 		hub.Inset:SetPoint("TOPLEFT", 4, -60)

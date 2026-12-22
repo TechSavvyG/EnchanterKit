@@ -62,7 +62,7 @@ function EB.CreateMinimapButton()
 	bg:SetPoint("TOPLEFT", 7, -5)
 
 	local icon = btn:CreateTexture(nil, "ARTWORK")
-	icon:SetTexture("Interface\\AddOns\\EnchantBroker\\CrystalSmall.tga")
+	icon:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\CrystalSmall.tga")
 	icon:SetSize(17, 17)
 	icon:SetPoint("TOPLEFT", 7, -6)
 	if btn.CreateMaskTexture then   -- round off the icon's corners

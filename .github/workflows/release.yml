@@ -20,11 +20,11 @@ jobs:
 
       - name: Check the tag matches the .toc version
         run: |
-          toc=$(grep -m1 '^## Version:' EnchantBroker.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
+          toc=$(grep -m1 '^## Version:' 'Enchanter Kit.toc' | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
           tag="${GITHUB_REF_NAME#v}"
           tag="${tag%%-*}"
           if [ "$toc" != "$tag" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match '## Version: $toc' in EnchantBroker.toc"
+            echo "::error::Tag $GITHUB_REF_NAME does not match '## Version: $toc' in Enchanter Kit.toc"
             exit 1
           fi
 

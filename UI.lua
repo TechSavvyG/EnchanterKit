@@ -63,7 +63,7 @@ function EB.CreateUI()
 		EB.db.ui.point = { p, rp, x, y }
 	end)
 	if frame.SetTitle then frame:SetTitle("Enchanter Kit") end
-	if frame.SetPortraitToAsset then frame:SetPortraitToAsset("Interface\\AddOns\\EnchantBroker\\Crystal.tga") end
+	if frame.SetPortraitToAsset then frame:SetPortraitToAsset("Interface\\AddOns\\" .. ADDON .. "\\Crystal.tga") end
 	if type(frame.Inset) == "table" then
 		frame.Inset:ClearAllPoints()
 		frame.Inset:SetPoint("TOPLEFT", 4, -HEAD)

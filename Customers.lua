@@ -579,7 +579,7 @@ local function setClassIcon(tex, name)
 		tex:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
 		tex:SetTexCoord(c[1], c[2], c[3], c[4])
 	else
-		tex:SetTexture("Interface\\AddOns\\EnchantBroker\\Crystal.tga")
+		tex:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\Crystal.tga")
 		tex:SetTexCoord(0, 1, 0, 1)
 	end
 end
