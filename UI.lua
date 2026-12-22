@@ -453,87 +453,6 @@ function EB.ToggleGuest()
 	end
 end
 
--- /eb photos: screenshots of every screen for the addon's page, with made-up customers so nobody real is in them.
--- Opens each tab in turn and presses the game's own screenshot (they land in the game's Screenshots folder), then
--- puts everything back as it was.
-function EB.TakePhotos()
-	if not EB.enabled or EB.IsGuest() or EB.photoRun then return end
-	if InCombatLockdown and InCombatLockdown() then EB.Print("Not in combat.") return end
-	if not Screenshot then EB.Print("This game version has no screenshot command for addons.") return end
-	local ids = {}
-	for id in pairs(EB.db.recipes) do if EB.Has(id) and EB.AdBonus and EB.AdBonus(id) then ids[#ids + 1] = id end end
-	table.sort(ids, function(x, y) return (EB.DemandOf and EB.DemandOf(x) or 0) > (EB.DemandOf and EB.DemandOf(y) or 0) or x < y end)
-	if #ids < 3 then EB.Print("Open your Enchanting window once first, so I know your enchants.") return end
-	local zone = (GetRealZoneText and GetRealZoneText()) or "Ironforge"
-	local now, clock = GetTime(), date and date("%H:%M") or ""
-	local keep = { EB.suggestions, EB.wants, EB.chatLog }
-	local function want(name, list, source, text, place, extra)
-		local w = { name = name, ids = list, t = now, text = text, source = source, place = place }
-		for k, v in pairs(extra or {}) do w[k] = v end
-		return w
-	end
-	local a = want("Thalia Dawnmere", { ids[1], ids[2] }, "whisper", "hi, can you do " .. EB.Name(ids[1]):lower() .. "? i have the mats", nil, { zone = zone, zoneAt = now, offered = now })
-	local b = want("Borin Ironhand", { ids[3] }, "trade", "LF enchanter for " .. EB.Name(ids[3]):lower() .. ", tipping", { how = "trade", channel = "Trade", t = now })
-	local c = want("Mirael", { ids[4] or ids[1] }, "trade", "anyone got " .. EB.Name(ids[4] or ids[1]):lower() .. "?", { how = "say", zone = zone, t = now })
-	local d = want("Old Garrik", { ids[5] or ids[2] }, "trade", "", { how = "zone", zone = zone, channel = "General", t = now - 900 })
-	d.t = now - 900
-	EB.wants = { [EB.CustomerKey(a.name)] = a, [EB.CustomerKey(b.name)] = b, [EB.CustomerKey(c.name)] = c, [EB.CustomerKey(d.name)] = d }
-	EB.suggestions = {
-		{ name = a.name, ids = a.ids, source = "whisper", text = a.text, t = now - 20 },
-		{ name = b.name, ids = b.ids, source = "trade", text = b.text, t = now - 45 },
-		{ name = c.name, ids = c.ids, source = "trade", text = c.text, t = now - 70 },
-	}
-	EB.chatLog = {
-		{ t = now - 40, clock = clock, dir = "in", who = a.name, text = a.text },
-		{ t = now - 35, clock = clock, dir = "out", who = a.name, text = "Hi! Yes I can. Want an invite? Bring your mats." },
-		{ t = now - 20, clock = clock, dir = "in", who = a.name, text = "yes please, on my way" },
-	}
-	if EB.who then for i = #EB.who.queue, 1, -1 do EB.who.queue[i] = nil end end
-	EB.photoRun = true
-	local steps = {
-		function() EB.OpenHub("customers") if EB.SelectCustomer then EB.SelectCustomer(a.name) end EB.RefreshHub() end,
-		function() EB.OpenHub("ads") end,
-		function() EB.OpenHub("demand") end,
-		function()
-			EB.OpenHub("where")
-			local pick
-			for id, src in pairs(EB.SOURCES or {}) do
-				if src.k == "vendor" and src.rep and not EB.Knows(id) and (not pick or id < pick) then pick = id end
-			end
-			if pick and EB.SelectMissing then EB.SelectMissing(pick) end
-		end,
-		function() EB.OpenHub("options") end,
-		function() EB.HideHub() if EB.OpenCustomer then EB.OpenCustomer(a.name) end end,
-		function()
-			if EB.CloseCustomer then EB.CloseCustomer() end
-			if not frame then EB.CreateUI() end
-			frame:Show()
-			EB.RefreshUI()
-		end,
-	}
-	local i = 0
-	local function nextStep()
-		i = i + 1
-		local step = steps[i]
-		if not step then
-			EB.suggestions, EB.wants, EB.chatLog = keep[1], keep[2], keep[3]
-			EB.photoRun = nil
-			if EB.who then for q = #EB.who.queue, 1, -1 do EB.who.queue[q] = nil end end
-			EB.RefreshUI()
-			if EB.RefreshHub then EB.RefreshHub() end
-			EB.Print(("%d pictures taken. They're in the game's Screenshots folder."):format(#steps))
-			return
-		end
-		pcall(step)
-		C_Timer.After(1.2, function()
-			pcall(Screenshot)
-			C_Timer.After(0.8, nextStep)
-		end)
-	end
-	EB.Print("Taking pictures of each screen: hands off for about 15 seconds.")
-	nextStep()
-end
-
 SLASH_ENCHANTBROKER1 = "/eb"
 SLASH_ENCHANTBROKER2 = "/enchantbroker"
 SLASH_ENCHANTBROKER3 = "/enchanterkit"
@@ -556,8 +475,6 @@ SlashCmdList.ENCHANTBROKER = function(msg)
 		EB.OpenHub(cmd)
 	elseif cmd == "chat" or cmd == "room" then
 		if rest ~= "" then EB.SayInRoom(rest) else EB.OpenHub("room") end
-	elseif cmd == "photos" then
-		EB.TakePhotos()
 	elseif cmd == "customer" then
 		-- /eb customer Name, or whoever you're trading with or have targeted
 		local who = rest ~= "" and rest or (EB.deal and EB.deal.trade and EB.TradePartner()) or nil

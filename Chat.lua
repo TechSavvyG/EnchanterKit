@@ -219,7 +219,6 @@ function EB.ClassOf(name)
 end
 
 function EB.Suggest(name, ids, source, text, guid)
-	if EB.photoRun then return end   -- /eb photos is showing made-up customers: keep real names out of the pictures
 	if not name or EB.IsMe(name) then return end
 	-- everything they've asked for so far, not just this message
 	local w = EB.NoteWant(name, ids, source, text, guid)

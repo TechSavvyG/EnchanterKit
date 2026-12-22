@@ -452,7 +452,7 @@ function refreshDemand()
 			r.status:SetText(table.concat(tags, "  "))
 			local asks = EB.db.asks and EB.db.asks[e.id]
 			local a = asks and asks[#asks]
-			r.quote:SetText(a and (("%s: \"%s\""):format(EB.photoRun and "Someone" or a.who or "?", EB.StripColors(a.msg or "")))
+			r.quote:SetText(a and (("%s: \"%s\""):format(a.who or "?", EB.StripColors(a.msg or "")))
 				or (e.said > 0 and ("Heard by %d other enchanter%s"):format(e.said, e.said == 1 and "" or "s")) or "")
 			r:Show()
 		else
