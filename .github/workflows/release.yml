@@ -1,0 +1,35 @@
+# Builds the addon zip and uploads it to CurseForge whenever a version tag (v1.6, v1.7-beta...) is pushed.
+# Needs one repository secret: CF_API_KEY (a CurseForge API token).
+# A tag with "alpha" or "beta" in it is uploaded as that release type; any other tag as a full release.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag matches the .toc version
+        run: |
+          toc=$(grep -m1 '^## Version:' EnchantBroker.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
+          tag="${GITHUB_REF_NAME#v}"
+          tag="${tag%%-*}"
+          if [ "$toc" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match '## Version: $toc' in EnchantBroker.toc"
+            exit 1
+          fi
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

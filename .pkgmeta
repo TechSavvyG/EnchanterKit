@@ -1,0 +1,7 @@
+package-as: EnchantBroker
+
+ignore:
+  - README.md
+  - .github
+  - .gitignore
+  - .gitattributes

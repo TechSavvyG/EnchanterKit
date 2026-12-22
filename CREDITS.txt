@@ -1,0 +1,27 @@
+ENCHANTER KIT
+Copyright (C) 2026 Scitter
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed WITHOUT ANY WARRANTY; see LICENSE.txt for details.
+
+DATA FROM OTHER ADDONS (December 2026)
+
+OneForAll by Smoergi (GPL-3.0-or-later)
+  EffectData.lua: what each enchant gives. Changed: the five single-school
+  resistances were corrected to match the recipe names.
+  SourceData.lua: recipe list, skill levels, reagents, reputation needs and
+  some vendors.
+  CostData.lua: gold prices of recipes (from the Forever client).
+
+QuestieDB by the Questie team and contributors
+  Code: Logonz. Data: Muehe, TheCrux (BreakBB), Drejjmit, Dyaxler, Cheeq,
+  TechnoHunter, Yttrium and everyone else.
+  https://github.com/Questie/Questie
+  SourceData.lua: which creatures, vendors and quests give each recipe, and
+  where they are. Changed: only enchanting recipes, in a different format.
+
+Thank you to both. Enchanter Kit is not made or endorsed by either of them.
+
+Logo: made for this addon with Qwen-Image, an AI image maker.

@@ -1,0 +1,11 @@
+<Bindings>
+	<Binding name="ENCHANTBROKER_POST" header="ENCHANTBROKER" category="ADDONS">
+		EnchantBroker_Post()
+	</Binding>
+	<Binding name="ENCHANTBROKER_TRADE" category="ADDONS">
+		EnchantBroker_Trade()
+	</Binding>
+	<Binding name="ENCHANTBROKER_YELL" category="ADDONS">
+		EnchantBroker_Yell()
+	</Binding>
+</Bindings>

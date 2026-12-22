@@ -1,0 +1,27 @@
+## Interface: 16001
+## Title: Enchanter Kit
+## Notes: Everything for an enchanter: Trade and yell ads, customers, what people ask for, where to get unknown recipes, and a chat room with other enchanters. /eb opens it.
+## Author: Scitter
+## Version: 1.6
+## X-License: GPL-3.0-or-later
+## X-Curse-Project-ID: 1892164
+## IconTexture: Interface\AddOns\EnchantBroker\Crystal.tga
+## SavedVariables: EnchantBrokerDB
+## SavedVariablesPerCharacter: EnchantBrokerCharDB
+
+Core.lua
+EffectData.lua
+SourceData.lua
+CostData.lua
+Chat.lua
+UI.lua
+Minimap.lua
+Options.lua
+Popup.lua
+Missing.lua
+Network.lua
+Room.lua
+Who.lua
+Customers.lua
+Deal.lua
+Hub.lua
