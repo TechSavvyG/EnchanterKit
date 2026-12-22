@@ -494,7 +494,14 @@ function EB.TakePhotos()
 		function() EB.OpenHub("customers") if EB.SelectCustomer then EB.SelectCustomer(a.name) end EB.RefreshHub() end,
 		function() EB.OpenHub("ads") end,
 		function() EB.OpenHub("demand") end,
-		function() EB.OpenHub("where") end,
+		function()
+			EB.OpenHub("where")
+			local pick
+			for id, src in pairs(EB.SOURCES or {}) do
+				if src.k == "vendor" and src.rep and not EB.Knows(id) and (not pick or id < pick) then pick = id end
+			end
+			if pick and EB.SelectMissing then EB.SelectMissing(pick) end
+		end,
 		function() EB.OpenHub("options") end,
 		function() EB.HideHub() if EB.OpenCustomer then EB.OpenCustomer(a.name) end end,
 		function()
