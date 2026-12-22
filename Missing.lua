@@ -504,6 +504,12 @@ local function scanMerchant()
 				local before = EB.db.repSeen[id]
 				readLines(id, data)
 				if EB.db.repSeen[id] ~= before then learned = learned + 1 end
+				-- a loaded vendor tooltip with no reputation line: this one needs none (say so instead of "not loaded")
+				if EB.db.repSeen[id] then EB.db.repNone[id] = nil
+				elseif type(data) == "table" and data.lines and #data.lines >= 3 and not EB.db.repNone[id] then
+					EB.db.repNone[id] = true
+					learned = learned + 1
+				end
 			end
 		end
 	end
@@ -814,8 +820,10 @@ function EB.RecipeDetail(id)
 				add((have and have >= need and yes or no)(txt .. (have and (" (you are %s)"):format(STANDING[have] or "?") or " (you have no standing with them yet)")))
 			end
 		end
+	elseif isSupply(s) and s.item and EB.db.repNone[s.item] then
+		add(yes(("Reputation: none needed with %s (read from the vendor's list)"):format(SUPPLY_FACTION[myFaction()][2])))
 	elseif isSupply(s) then
-		add(GREY .. ("Reputation: %s - level not loaded yet. It fills in by itself, or open the vendor once.|r")
+		add(GREY .. ("Reputation: %s - not read yet. Open the vendor's list once and it is remembered.|r")
 			:format(SUPPLY_FACTION[myFaction()][2]))
 	end
 	if isSupply(s) then
