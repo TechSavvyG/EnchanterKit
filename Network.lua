@@ -500,11 +500,50 @@ function EB.ApplyRoomInChat()
 	end
 end
 
+-- The room belongs on channel 6, 7 or 8, clear of General, Trade and the rest. The game always hands out the
+-- lowest free number, so to land there the free numbers below are filled with throwaway channels for a moment,
+-- ours is joined, and the throwaways are left again. If 6, 7 and 8 are all taken by your own channels, it stays
+-- wherever the game puts it: your channels are never moved.
+local ROOM_SLOTS = { 6, 7, 8 }
+local PAD = "EKpad"
+
+local function slotMap()
+	local used, list = {}, { GetChannelList() }
+	for i = 1, #list, 3 do if type(list[i]) == "number" then used[list[i]] = list[i + 1] or true end end
+	return used
+end
+
+-- the number to aim for, and how many free numbers lie below it; nil when 6, 7 and 8 are all taken
+local function roomTarget()
+	local used = slotMap()
+	for _, slot in ipairs(ROOM_SLOTS) do
+		if not used[slot] then
+			local gaps = 0
+			for i = 1, slot - 1 do if not used[i] then gaps = gaps + 1 end end
+			return slot, gaps
+		end
+	end
+end
+
+local function leavePads()
+	local list = { GetChannelList() }
+	for i = 2, #list, 3 do
+		if type(list[i]) == "string" and list[i]:sub(1, #PAD) == PAD and LeaveChannelByName then pcall(LeaveChannelByName, list[i]) end
+	end
+	net.pads = nil
+end
+
+local function inRoomSlot(id)
+	for _, slot in ipairs(ROOM_SLOTS) do if id == slot then return true end end
+	return false
+end
+
 -- if ours got a number before General / Trade / Defense, move it behind them so /1 and /2 stay what they were
 local function moveBehindOthers()
 	local swap = C_ChatInfo and C_ChatInfo.SwapChatChannelsByChannelIndex
 	local id = channelID()
 	if not (swap and id) or (InCombatLockdown and InCombatLockdown()) then return end
+	if id >= ROOM_SLOTS[1] then return end   -- already past them, on (or beyond) its own numbers
 	local list, last = { GetChannelList() }, 0
 	for i = 1, #list, 3 do
 		if type(list[i + 1]) == "string" and list[i + 1]:find(" - ", 1, true) and list[i] > last then last = list[i] end
@@ -544,6 +583,7 @@ function EB.NetStep()
 		for i = 2, #list, 3 do
 			if type(list[i]) == "string" and list[i]:lower() == OLD_CHANNEL:lower() and LeaveChannelByName then pcall(LeaveChannelByName, OLD_CHANNEL) end
 		end
+		leavePads()   -- (throwaway channels left over from a reload at the wrong moment)
 	end
 	local id, off = channelID()
 	if off then
@@ -552,6 +592,21 @@ function EB.NetStep()
 	end
 	if not id then
 		if net.state ~= "joining" then net.state = "joining" net.ready = false changed() end
+		-- first fill the free numbers below 6 (7, 8), so ours lands there
+		if not net.placed and JoinChannelByName then
+			local target, gaps = roomTarget()
+			if not target or gaps == 0 then
+				net.placed = true
+			elseif not net.pads then
+				net.pads = now
+				for i = 1, gaps do pcall(JoinChannelByName, PAD .. i .. session:sub(1, 4)) end
+				return
+			elseif now - net.pads < 6 then
+				return   -- the game is still joining them
+			else
+				net.placed = true   -- took too long: join anyway, wherever it lands
+			end
+		end
 		if now >= (net.nextJoin or 0) then
 			net.nextJoin = now + JOIN_RETRY
 			net.joins = (net.joins or 0) + 1
@@ -559,6 +614,22 @@ function EB.NetStep()
 			if join then pcall(join, CHANNEL) end
 		end
 		return
+	end
+	if net.pads then leavePads() end
+	-- joined earlier on some other number (the game remembers channels): once, leave and come back on 6, 7 or 8
+	if not net.placed then
+		net.placed = true
+		if not inRoomSlot(id) and JoinChannelByName and LeaveChannelByName and roomTarget() and not (InCombatLockdown and InCombatLockdown()) then
+			net.placed = false
+			net.rejoined = (net.rejoined or 0) + 1
+			if net.rejoined <= 1 then
+				pcall(LeaveChannelByName, CHANNEL)
+				net.state, net.ready, net.nextJoin = "joining", false, nil
+				changed()
+				return
+			end
+			net.placed = true
+		end
 	end
 	if net.state ~= "on" then connected() return end
 
