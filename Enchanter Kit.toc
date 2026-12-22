@@ -2,7 +2,7 @@
 ## Title: Enchanter Kit
 ## Notes: Everything for an enchanter: Trade and yell ads, customers, what people ask for, where to get unknown recipes, and a chat room with other enchanters. /eb opens it.
 ## Author: Scitter
-## Version: 1.6
+## Version: 1.7
 ## X-License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1892164
 ## IconTexture: Interface\AddOns\Enchanter Kit\Crystal.tga
