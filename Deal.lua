@@ -673,11 +673,19 @@ end
 -- Events
 -- ---------------------------------------------------------------------------
 
+-- whose window a trade may bring up by itself: only someone with an enchant still asked for (in chat, or added
+-- by you). A window you opened by hand for somebody, or a customer whose enchants are all done, doesn't count.
+local function askerFor(partner)
+	local who = EB.CustomerForPartner(partner)
+	local w = who and EB.WantsOf(who)
+	if w and #w.ids > 0 then return who end
+end
+
 local function tradeOpened()
 	deal.trade = true
 	deal.partner = EB.TradePartner()
 	deal.applied, deal.closing, deal.pending, deal.glow = nil, nil, nil, false
-	local who = EB.CustomerForPartner(deal.partner)
+	local who = askerFor(deal.partner)
 	if who then
 		say(nil)
 		EB.OpenCustomer(who)
@@ -739,7 +747,7 @@ local function onEvent(event, a, b)
 		if deal.trade then
 			if not deal.partner then
 				deal.partner = EB.TradePartner()
-				local who = EB.CustomerForPartner(deal.partner)
+				local who = askerFor(deal.partner)
 				if who and not (win and win:IsShown()) then EB.OpenCustomer(who) end
 			end
 			slotChanged()
@@ -779,7 +787,7 @@ local function onEvent(event, a, b)
 		end
 	elseif event == "PLAYER_REGEN_ENABLED" and deal.trade and deal.partner then
 		-- a trade opened in combat couldn't bring their window up: do it now
-		local who = EB.CustomerForPartner(deal.partner)
+		local who = askerFor(deal.partner)
 		if who and not (win and win:IsShown() and deal.name == who) then EB.OpenCustomer(who) end
 		EB.RefreshDeal()
 	elseif win and win:IsShown() then
