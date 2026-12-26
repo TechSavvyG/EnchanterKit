@@ -379,11 +379,18 @@ local function build()
 	line:SetPoint("TOPRIGHT", -14, -106)
 	line:SetHeight(1)
 
-	-- their enchants: click to enchant
+	-- their enchants: click to enchant. More than fit: the mouse wheel scrolls the list.
+	D.off = 0
+	win:EnableMouseWheel(true)
+	win:SetScript("OnMouseWheel", function(_, d)
+		if fighting() then return end
+		D.off = D.off + (d > 0 and -1 or 1)
+		EB.RefreshDeal()
+	end)
 	D.rows = {}
 	for i = 1, ROWS do
 		local b = CreateFrame("Button", "EnchantBrokerCustomerEnchant" .. i, win, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-		b:SetSize(W - 28 - 26, 24)
+		b:SetSize(W - 28 - 26 - 48, 24)
 		b:RegisterForClicks("AnyUp")
 		b:SetAttribute("useOnKeyDown", false)   -- once per click, on release
 		b.recipeID, b.did, b.last, b.err = false, false, false, false
@@ -425,6 +432,10 @@ local function build()
 				if EB.RefreshHub then EB.RefreshHub() end
 			end
 		end)
+		-- whispers them what this one enchant needs
+		r.tell = button(win, "Mats", 46, 24, function()
+			if deal.name and b.recipeID then EB.TellMats(deal.name, { b.recipeID }) end
+		end, "Whispers them the mats to bring for this enchant.")
 		r.mats = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		r.mats:SetWidth(W - 36)
 		r.mats:SetJustifyH("LEFT")
@@ -573,8 +584,10 @@ function EB.RefreshDeal()
 	-- their enchants
 	local y, lock = -114, fighting()
 	local glowing = item ~= nil and not item.enchant
+	if D.offName ~= name then D.offName, D.off = name, 0 end
+	D.off = math.max(0, math.min(D.off, #w.ids - ROWS))
 	for i, row in ipairs(D.rows) do
-		local id = w.ids[i]
+		local id = w.ids[D.off + i]
 		local b = row.go
 		if id then
 			b.recipeID = id
@@ -588,6 +601,10 @@ function EB.RefreshDeal()
 			row.drop:ClearAllPoints()
 			row.drop:SetPoint("TOPLEFT", W - 40, y - 1)
 			row.drop:Show()
+			row.tell:ClearAllPoints()
+			row.tell:SetPoint("TOPLEFT", W - 88, y)
+			row.tell:SetEnabled(EB.MatsText(id) ~= nil)
+			row.tell:Show()
 			row.mats:ClearAllPoints()
 			row.mats:SetPoint("TOPLEFT", 18, y - 27)
 			local missing, mats = EB.MatsMissing(id), EB.MatsText(id)
@@ -605,6 +622,7 @@ function EB.RefreshDeal()
 			b.recipeID = false
 			if not lock then b:Hide() end
 			row.drop:Hide()
+			row.tell:Hide()
 			row.mats:Hide()
 			b.glow:Hide()
 		end
@@ -615,11 +633,11 @@ function EB.RefreshDeal()
 		D.none:SetPoint("TOPLEFT", 16, y - 2)
 		y = y - 34
 	end
-	local extra = #w.ids > ROWS and ("+%d more (finish these first)"):format(#w.ids - ROWS) or nil
+	local extra = #w.ids > ROWS and ("Showing %d-%d of %d - scroll for the rest"):format(D.off + 1, D.off + ROWS, #w.ids) or nil
 	local doneNames = {}
 	for _, id in ipairs(w.done or {}) do doneNames[#doneNames + 1] = EB.Name(id) end
 	local doneText = #doneNames > 0 and (GREEN .. "Done: " .. table.concat(doneNames, ", ") .. "|r") or nil
-	D.done:SetText(doneText or (extra and (GREY .. extra .. "|r")) or "")
+	D.done:SetText((extra and (GREY .. extra .. "|r") or "") .. (extra and doneText and "   " or "") .. (doneText or ""))
 	D.done:ClearAllPoints()
 	D.done:SetPoint("TOPLEFT", 18, y)
 	if doneText or extra then y = y - 16 end
