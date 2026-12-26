@@ -267,6 +267,80 @@ function EB.TouchCustomer(name)
 	end
 end
 
+-- ---------------------------------------------------------------------------
+-- What the addon whispers, in your own words. Each has a default; your version is kept in db.say.
+-- The {words} are filled in when it is sent; one you leave out is simply not said.
+-- ---------------------------------------------------------------------------
+EB.SAY = {
+	{ key = "offer", label = "Offer", when = "the Offer button, and people who ask in Trade", text = "Hi! I'm an enchanter and I can do {enchants}. Want an invite? Bring your mats." },
+	{ key = "hello", label = "Hello", when = "Offer, when you don't know what they want yet", text = "Hi! I'm an enchanter, what enchant do you need? I can invite you." },
+	{ key = "mats", label = "Mats", when = "the Mats and Tell mats buttons, once per enchant", text = "For {enchant} bring: {mats}." },
+	{ key = "yes", label = "Yes", when = "answer: they asked for an enchant you have", text = "Yes, I have {enchants}!" },
+	{ key = "no", label = "No", when = "answer: they asked for one you don't have", text = "Sorry, I don't have {enchants}." },
+	{ key = "bring", label = "After a yes", when = "added to a yes", text = "Bring your mats and I'll invite you." },
+	{ key = "invite", label = "After a yes, with mats", when = "added to a yes when they say they have the mats", text = "I'll send you an invite." },
+	{ key = "slot", label = "For an item", when = "answer: \"what do you have for boots?\"", text = "For {slot} I have {enchants}. Which one?" },
+	{ key = "noSlot", label = "Nothing for an item", when = "answer: you have nothing for that item", text = "Sorry, I don't have an enchant for {slot} yet." },
+	{ key = "book", label = "My book", when = "answer: \"what enchants do you have?\"", text = "Here are all my enchants: {book} Just tell me which one you need!" },
+	{ key = "popular", label = "Are you an enchanter?", when = "answer: someone asks if you enchant", text = "Yes, I enchant! Popular: {enchants}. What do you need?" },
+	{ key = "some", label = "A few of mine", when = "answer: \"what do you have?\" before your book link is known", text = "I have {enchants}, and more. What do you need?" },
+}
+EB.SAY_MAX = 200
+local SAY_DEFAULT = {}
+for _, m in ipairs(EB.SAY) do SAY_DEFAULT[m.key] = m.text end
+
+function EB.SayDefault(key) return SAY_DEFAULT[key] end
+
+-- the first n bytes of s, never ending in half a letter (accents and the like are several bytes) or half a "||"
+local function clip(s, n)
+	if #s <= n then return s end
+	while n > 0 and s:byte(n + 1) >= 128 and s:byte(n + 1) < 192 do n = n - 1 end
+	s = s:sub(1, n)
+	if #s:match("|*$") % 2 == 1 then s = s:sub(1, -2) end
+	return s
+end
+
+-- the wording in use: yours when you wrote one, else the default
+function EB.SayText(key)
+	local mine = EB.db and EB.db.say and EB.db.say[key]
+	if type(mine) == "string" and mine:find("%S") then return mine end
+	return SAY_DEFAULT[key]
+end
+
+-- your wording for one message; empty or the default itself puts the default back
+function EB.SetSay(key, msg)
+	if not SAY_DEFAULT[key] then return end
+	msg = type(msg) == "string" and msg:gsub("[\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", "") or ""
+	msg = clip(msg, EB.SAY_MAX):gsub("%s+$", "")
+	EB.db.say[key] = (msg ~= "" and msg ~= SAY_DEFAULT[key]) and msg or nil
+end
+
+-- the message with its {words} filled in
+local SAY_WORD = { enchants = true, enchant = true, mats = true, slot = true, book = true }
+local function fillText(msg, vars)
+	local out = msg:gsub("{(%a+)}", function(k)
+		if not SAY_WORD[k] then return nil end   -- {star}, {skull} and anything else of yours stays as typed
+		local v = vars and vars[k]
+		if v == nil and k == "book" then v = EB.BookLink() end
+		return v or ""   -- a word that doesn't belong to this message is left out
+	end)
+	out = out:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	return out
+end
+local function fill(key, vars)
+	local out = fillText(EB.SayText(key), vars)
+	if out == "" then out = fillText(SAY_DEFAULT[key], vars) end   -- your wording came out empty: the default is said
+	return out
+end
+EB.FillSay = fill
+
+-- a whisper over 255 characters is refused, and so is one with a link cut in half: links become plain names, then it is cut
+local function fit(msg)
+	if #msg <= 255 then return msg end
+	msg = msg:gsub("|c%x%x%x%x%x%x%x%x(|H.-|h.-|h)|r", "%1"):gsub("|cn[^:|]*:(|H.-|h.-|h)|r", "%1"):gsub("|H.-|h(.-)|h", "%1")
+	return clip(msg, 255)
+end
+
 -- "4 Large Brilliant Shard, 2 Righteous Orb" for one enchant, or nil when the addon has no list for it
 function EB.MatsText(id)
 	local src = EB.SOURCES and EB.SOURCES[id]
@@ -278,10 +352,15 @@ end
 
 -- whispers them what to bring, one enchant per whisper when they don't fit together
 function EB.TellMats(name, ids)
-	local lines = {}
+	local lines, seen = {}, {}
 	for _, id in ipairs(ids or {}) do
 		local mats = EB.MatsText(id)
-		if mats then lines[#lines + 1] = ("For %s bring: %s."):format(EB.Name(id), mats) end
+		if mats then
+			local vars = { enchant = EB.Name(id), mats = mats }
+			local line = fill("mats", vars)
+			if #line > 255 then line = fillText(SAY_DEFAULT.mats, vars) end   -- a list of mats is never cut short
+			if not seen[line] then seen[line] = true lines[#lines + 1] = fit(line) end   -- a wording without {enchant} or {mats} is said once
+		end
 	end
 	if #lines == 0 then return false end
 	local msg = ""
@@ -315,21 +394,26 @@ function EB.Offer(name, ids, delayed)
 	EB.TouchCustomer(name)
 	if ids and #ids > 0 then
 		-- links when they fit, else plain names, else fewer of them (a cut link makes the game refuse the whisper)
-		local fmt = "Hi! I'm an enchanter and I can do %s. Want an invite? Bring your mats."
-		local msg = fmt:format(joinNames(ids, true))
-		if #msg > 255 then msg = fmt:format(joinNames(ids, false)) end
+		local book = EB.BookLink()
+		local function made(list) return fill("offer", { enchants = list, book = book }) end
+		local msg = made(joinNames(ids, true))
+		if #msg > 255 then msg = made(joinNames(ids, false)) end
 		local n = #ids
 		while #msg > 255 and n > 1 do
 			n = n - 1
 			local few = {}
 			for i = 1, n do few[i] = ids[i] end
-			msg = fmt:format(joinNames(few, false) .. (" and %d more"):format(#ids - n))
+			msg = made(joinNames(few, false) .. (" and %d more"):format(#ids - n))
 		end
-		Whisper(name, msg, delayed)
+		Whisper(name, fit(msg), delayed)
 	else
-		local book = EB.db.opts.linkBookWhisper and EB.BookLink()
-		Whisper(name, "Hi! I'm an enchanter, what enchant do you need? I can invite you."
-			.. (book and (" All my enchants: " .. book) or ""), delayed)
+		local link = EB.BookLink()
+		local msg = fill("hello", { book = link })
+		-- your own wording places the book itself with {book}; otherwise it goes on the end when that setting is on
+		if link and EB.db.opts.linkBookWhisper and not EB.SayText("hello"):find("{book}", 1, true) and #msg + #link + 18 <= 255 then
+			msg = msg .. " All my enchants: " .. link
+		end
+		Whisper(name, fit(msg), delayed)
 	end
 end
 
@@ -403,7 +487,7 @@ function EB.AnswerFor(text, convo)
 
 	if info.specific then
 		local parts = {}
-		if #have > 0 then parts[#parts + 1] = ("Yes, I have %s!"):format(joinNames(have, true)) end
+		if #have > 0 then parts[#parts + 1] = fill("yes", { enchants = joinNames(have, true) }) end
 		if sayNo then
 			local no = {}
 			for _, id in ipairs(missing) do no[#no + 1] = EB.Name(id) end
@@ -412,19 +496,19 @@ function EB.AnswerFor(text, convo)
 			end
 			if #no > 0 then
 				local list = #no == 1 and no[1] or (table.concat(no, ", ", 1, #no - 1) .. " or " .. no[#no])
-				parts[#parts + 1] = ("Sorry, I don't have %s."):format(list)
+				parts[#parts + 1] = fill("no", { enchants = list })
 			end
 		end
 		if #parts == 0 then return nil, have, nil end
 		if #have > 0 then
-			parts[#parts + 1] = hasMats(norm) and "I'll send you an invite." or "Bring your mats and I'll invite you."
+			parts[#parts + 1] = fill(hasMats(norm) and "invite" or "bring")
 		end
-		return table.concat(parts, " "), have, "match"
+		return fit(table.concat(parts, " ")), have, "match"
 	end
 
 	local book = o.linkBookWhisper and EB.BookLink()
 	local function withBook(msg)
-		if book and #msg + #book + 22 <= 255 then return msg .. " All my enchants: " .. book end
+		if book and not msg:find(book, 1, true) and #msg + #book + 22 <= 255 then return msg .. " All my enchants: " .. book end
 		return msg
 	end
 
@@ -439,9 +523,9 @@ function EB.AnswerFor(text, convo)
 			local more = #slotIds > 4 and (" (+%d more)"):format(#slotIds - 4) or ""
 			local shown = {}
 			for i = 1, math.min(4, #slotIds) do shown[i] = slotIds[i] end
-			return withBook(("For %s I have %s%s. Which one?"):format(info.slotText or "that", joinNames(shown, false), more)), {}, "slot"
+			return fit(withBook(fill("slot", { slot = info.slotText or "that", enchants = joinNames(shown, false) .. more }))), {}, "slot"
 		elseif (EB.MentionsEnchanting(norm) or convo) and sayNo then
-			return ("Sorry, I don't have an enchant for %s yet."):format(info.slotText or "that slot"), {}, "slot"
+			return fit(fill("noSlot", { slot = info.slotText or "that slot" })), {}, "slot"
 		end
 		return nil, {}, nil
 	end
@@ -449,16 +533,16 @@ function EB.AnswerFor(text, convo)
 	if asksWhatIHave(norm) and (convo or EB.MentionsEnchanting(norm)) then
 		local link = EB.BookLink()
 		if link then
-			return ("Here are all my enchants: %s Just tell me which one you need!"):format(link), {}, "general"
+			return fit(fill("book", { book = link })), {}, "general"
 		end
 	end
 	if EB.MentionsEnchanting(norm) or (convo and asksWhatIHave(norm)) then
 		local picks = EB.AdPicks()
 		if #picks > 0 then
 			if asksWhatIHave(norm) then
-				return ("I have %s, and more. What do you need?"):format(joinNames(picks, false)), {}, "general"
+				return fit(fill("some", { enchants = joinNames(picks, false) })), {}, "general"
 			end
-			return withBook(("Yes, I enchant! Popular: %s. What do you need?"):format(joinNames(picks, false))), {}, "general"
+			return fit(withBook(fill("popular", { enchants = joinNames(picks, false) }))), {}, "general"
 		end
 	end
 	return nil, {}, nil

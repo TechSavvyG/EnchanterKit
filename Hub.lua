@@ -1,5 +1,5 @@
 -- Enchanter Kit: the main window. Icon tabs down the right side, using Blizzard's own side tab:
--- Customers (Customers.lua), Advertising, Demand, Unknown Recipes, Chat Room, Options. The small window (UI.lua) stays as the
+-- Customers (Customers.lua), Advertising, Whispers, Demand, Unknown Recipes, Chat Room, Options. The small window (UI.lua) stays as the
 -- quick reference while you play; this is the one to work from in town.
 local ADDON, EB = ...
 
@@ -463,11 +463,71 @@ function refreshDemand()
 end
 
 -- ===========================================================================
+-- Whispers page: every message the addon sends for you, in your own words
+-- ===========================================================================
+local say = { rows = {} }
+local SAY_H = 41
+
+local function refreshSay()
+	for _, r in ipairs(say.rows) do
+		local mine = EB.db.say[r.key]
+		if r.input:HasFocus() ~= true then
+			local want = EB.SayText(r.key)
+			if r.input:GetText() ~= want then
+				r.input:SetText(want)
+				r.input:SetCursorPosition(0)
+			end
+		end
+		r.reset:SetEnabled(mine ~= nil)
+		r.label:SetText(GOLD .. r.title .. "|r" .. (mine and (GREEN .. "  yours|r") or "") .. GREY .. "  -  " .. r.when .. "|r")
+	end
+end
+
+local function buildSay(page)
+	heading(page, "What I whisper", 12, -10, 806)
+	local sub = text(page, "GameFontDisableSmall", 14, -36, 800)
+	sub:SetText("Write each message your way. These words are filled in when it is sent: {enchants}  {enchant}  {mats}  {slot}  {book}. Empty a box to get the default back.")
+	for i, m in ipairs(EB.SAY) do
+		local y = -58 - (i - 1) * SAY_H
+		local r = { key = m.key, title = m.label, when = m.when }
+		r.label = text(page, "GameFontHighlightSmall", 16, y, 790)
+		r.label:SetWordWrap(false)
+		local input = CreateFrame("EditBox", "EnchantBrokerSay" .. i, page, "InputBoxTemplate")
+		r.input = input
+		input:SetPoint("TOPLEFT", 20, y - 14)
+		input:SetSize(716, 20)
+		input:SetAutoFocus(false)
+		input:SetFontObject(GameFontHighlight)
+		input:SetMaxBytes(EB.SAY_MAX + 1)
+		input:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+		input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+		input:SetScript("OnTextChanged", function(self, user)
+			if not user then return end
+			EB.SetSay(m.key, self:GetText())
+			r.reset:SetEnabled(EB.db.say[m.key] ~= nil)
+		end)
+		input:SetScript("OnEditFocusLost", function(self)
+			EB.SetSay(m.key, self:GetText())
+			refreshSay()
+		end)
+		r.reset = button(page, "Default", 66, 22, function()
+			input:ClearFocus()
+			EB.SetSay(m.key, nil)
+			refreshSay()
+		end, "Puts back: " .. m.text)
+		r.reset:SetPoint("LEFT", input, "RIGHT", 6, 0)
+		say.rows[i] = r
+	end
+	refreshSay()
+end
+
+-- ===========================================================================
 -- the window
 -- ===========================================================================
 local TABS = {
 	{ key = "customers", label = "Customers", icon = "INV_Misc_Coin_02", tip = "Who wants an enchant, and your whispers.", build = function(p) EB.BuildCustomersPage(p) end, refresh = function() EB.RefreshCustomers() end },
 	{ key = "ads", label = "Advertising", icon = "INV_Letter_15", tip = "Preview and post your Trade and Yell ads.", build = buildAds, refresh = refreshAds },
+	{ key = "say", label = "Whispers", icon = "INV_Misc_Note_02", tip = "Write the whispers the addon sends for you in your own words.", build = buildSay, refresh = refreshSay },
 	{ key = "demand", label = "Demand", icon = "INV_Misc_Note_01", tip = "What people ask for most.", build = buildDemand, refresh = function() refreshDemand() end },
 	{ key = "where", label = "Unknown Recipes", icon = "INV_Misc_Book_11", tip = "Recipes you don't have and how to get them.", build = function(p) EB.BuildMissingPage(p) end,
 		refresh = function() if EB.RefreshMissing then EB.RefreshMissing() end end },
@@ -480,7 +540,7 @@ local tabIndex = {}
 for i, t in ipairs(TABS) do tabIndex[t.key] = i end
 
 -- a guest has no ads or customers, so those two tabs go and the others move up
-local ENCHANTER_TABS = { customers = true, ads = true }
+local ENCHANTER_TABS = { customers = true, ads = true, say = true }
 local function placeTabs()
 	local guest, above = EB.IsGuest(), nil
 	for i, t in ipairs(TABS) do

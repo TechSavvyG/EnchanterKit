@@ -945,6 +945,7 @@ function EB.InitDB()
 		if db.opts[k] == nil then db.opts[k] = v end
 	end
 	db.ui = db.ui or {}
+	db.say = db.say or {}   -- your own wording for the whispers (key from EB.SAY -> text); none = the default
 	db.repNone = db.repNone or {}   -- recipe item -> true: seen on a vendor's list with no reputation line
 	db.repSeen = db.repSeen or {}   -- recipe item -> { standing, faction name or nil }, read from item tooltips
 	db.costSeen = db.costSeen or {} -- recipe item -> { [vendor] = { copper or nil, { { amount, token }, ... } } }, read at vendors
