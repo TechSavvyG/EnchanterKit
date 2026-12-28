@@ -597,11 +597,42 @@ end
 -- Public chat (Trade, General, LFG, say, yell)
 -- ---------------------------------------------------------------------------
 
+-- An automatic invite only goes out when it can work and wouldn't pester: you can invite (alone, or leading a
+-- group with room), you're not in a dungeon, they aren't with you already, and they weren't invited minutes ago.
+local autoInvited = {}
+local AUTO_INVITE_AGAIN = 300
+local function iCanInvite(name)
+	if EB.InMyGroup(name) then return false end
+	local ok, yes = pcall(function()
+		if IsInInstance and IsInInstance() then return false end
+		if IsInGroup and IsInGroup() then
+			if not (UnitIsGroupLeader and UnitIsGroupLeader("player")) and not (UnitIsGroupAssistant and UnitIsGroupAssistant("player")) then return false end
+			local raid = IsInRaid and IsInRaid()
+			if GetNumGroupMembers and GetNumGroupMembers() >= (raid and 40 or 5) then return false end
+		end
+		return true
+	end)
+	return ok and yes or false
+end
+function EB.AutoInvite(name)
+	local key, now = wantKey(name), GetTime()
+	if autoInvited[key] and now - autoInvited[key] < AUTO_INVITE_AGAIN then return false end
+	local w = EB.WantsOf(name)
+	if w and w.invited and now - w.invited < AUTO_INVITE_AGAIN then return false end   -- invited by hand or after a whisper
+	if not iCanInvite(name) then return false end
+	autoInvited[key] = now
+	C_Timer.After(EB.ReplyDelay("inviteDelay"), function()
+		if EB.db.opts.autoInviteTrade and iCanInvite(name) then EB.Invite(name) if EB.RefreshUI then EB.RefreshUI() end end
+	end)
+	return true
+end
+
 function EB.OnPublic(text, sender, guid)
 	local ids, norm, _, info = EB.MatchEnchants(text)
 	local wantsEnchanter = EB.MentionsEnchanting(norm)
 	if #ids == 0 and not wantsEnchanter and not info.specific then return end
-	if not EB.LooksLikeRequest(norm, text) then return end
+	local asking = EB.IsAsking(norm, text)   -- clearly a customer, even with "my mats" or "I have mats" in it
+	if not asking and not EB.LooksLikeRequest(norm, text) then return end
 
 	for _, id in ipairs(ids) do EB.AddDemand(id, sender, 1 / #ids, nil, text) end
 
@@ -616,8 +647,11 @@ function EB.OnPublic(text, sender, guid)
 	if EB.db.opts.offer and #have > 0 and canReply(sender, "offer") then
 		EB.Offer(sender, have, "offerDelay")
 	end
-	if #have > 0 and (EB.db.opts.offer or EB.db.opts.suggestTrade) then EB.NoteWant(sender, have, "trade", text, guid) end
+	-- automatic invites: only for the Trade channel, and only someone clearly asking
+	local inviting = EB.db.opts.autoInviteTrade and #have > 0 and asking and type(EB.asking) == "table" and EB.asking.how == "trade"
+	if #have > 0 and (EB.db.opts.offer or EB.db.opts.suggestTrade or inviting) then EB.NoteWant(sender, have, "trade", text, guid) end
 	if EB.db.opts.suggestTrade then EB.Suggest(sender, have, "trade", text, guid) end
+	if inviting then EB.AutoInvite(sender) end
 end
 
 -- ---------------------------------------------------------------------------

@@ -373,7 +373,6 @@ local function build(parent)
 	c1:check("yell", "Yell ads", "Also /yell your ad now and then (in town).", adTicked)
 	c1:slider("adCount", "Enchants in each ad", 1, 5, 1, function(v) return tostring(v) end,
 		"How many of your most asked-for enchants the ad names. The order is shuffled every time. The small window lists as many.")
-	c1:note("Every ad ends with your book link:")
 	bookStatus = c1:note("")
 	bookStatus:SetWordWrap(false)
 	c1:check("linkEnchants", "Enchant names as links", "Shows the advertised enchants as clickable links in Trade. Names are used instead when the ad would be too long.")
@@ -396,7 +395,8 @@ local function build(parent)
 
 	c1:header("Automatic invites & offers")
 	c1:check("autoInvite", "Auto-invite whisperers", "Invites people who whisper for an enchant you have, instead of just listing them.")
-	needs(c1:slider("inviteDelay", "Wait before inviting", 0, 10, 0.5, secs, "Seconds between their whisper and the invite."), function(o) return o.autoInvite end, "Auto-invite whisperers")
+	needs(c1:check("autoInviteTrade", "Auto-invite Trade requesters", "Invites people who ask in the Trade channel for an enchant you have. Only when they are clearly asking: an enchanter advertising is not invited. Not while you're in a dungeon or can't invite."), function(o) return o.listenChannels end, "Learn from Trade / General / LFG")
+	needs(c1:slider("inviteDelay", "Wait before inviting", 0, 10, 0.5, secs, "Seconds between their message and the invite."), function(o) return o.autoInvite or (o.autoInviteTrade and o.listenChannels) end, "Auto-invite whisperers, or Auto-invite Trade requesters")
 	needs(c1:check("offer", "Auto-whisper Trade requesters", "Whispers people who ask in Trade for an enchant you have, offering it."), listening, "Learn from Trade / General / LFG, or Learn from /say and /yell")
 	needs(c1:slider("offerDelay", "Wait before whispering", 0, 10, 0.5, secs, "Seconds between their message in Trade and your whisper."), offering, offerWhy)
 
@@ -405,7 +405,7 @@ local function build(parent)
 	c2:check("reply", "Answer whispers automatically", "When someone whispers about an enchant, tell them if you have it.")
 	needs(c2:slider("replyDelay", "Wait before answering", 0, 10, 0.5, secs,
 		"Seconds to wait before answering a whisper, so it reads like you typed it."), answering, "Answer whispers automatically")
-	needs(c2:check("replyJitter", "Add a little random extra", "Adds up to a couple of seconds at random, so the waits aren't always the same. Also used for invites and Trade whispers."), function(o) return o.reply or o.autoInvite or offering(o) end, "Answer whispers automatically, or one of the automatic invites & offers")
+	needs(c2:check("replyJitter", "Add a little random extra", "Adds up to a couple of seconds at random, so the waits aren't always the same. Also used for invites and Trade whispers."), function(o) return o.reply or o.autoInvite or (o.autoInviteTrade and o.listenChannels) or offering(o) end, "Answer whispers automatically, or one of the automatic invites & offers")
 	needs(c2:check("replyMissing", "Reply if I don't have it", "Off (default): you only whisper people about enchants you have. On: also tell them \"Sorry, I don't have X\"."), answering, "Answer whispers automatically")
 	needs(c2:slider("replyWait", "Same person again after", 5, 180, 5, secs,
 		"Seconds before the same person can get the same answer again."), function(o) return o.reply or offering(o) end, "Answer whispers automatically, or Auto-whisper Trade requesters")
@@ -462,6 +462,7 @@ local function build(parent)
 	local bottom = math.min(c1.y, c2.y, c3.y) - 4
 	c1:close(bottom) c2:close(bottom) c3:close(bottom)
 	EB.optionsBottom = bottom   -- (checked by the tests: it has to fit the page)
+	EB.optionsColumns = { c1.y, c2.y, c3.y }
 
 	local footer = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	footer:SetPoint("BOTTOM", 0, 8)
@@ -490,7 +491,7 @@ function EB.RefreshOptions()
 		if EB.IsGuest() then
 			bookStatus:SetText(GREY .. "Ads need Enchanting; this character is a guest.|r")
 		elseif EB.BookLink and EB.BookLink() then
-			bookStatus:SetText(GREY .. "Book link saved: |r" .. EB.BookLink())
+			bookStatus:SetText(GREY .. "Ads end with your book: |r" .. EB.BookLink())
 		else
 			bookStatus:SetText("|cffff8040Open your Enchanting window once to save the link.|r")
 		end

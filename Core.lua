@@ -5,10 +5,10 @@ EnchantBroker = EB
 EB.DEDUP = 600                 -- one person asking for the same enchant counts once per 10 minutes
 EB.AD_COUNT = 5                -- most enchants an ad can list (the setting picks 1-5, default 3)
 
--- (the user's own settings of 2026-12-21; the Defaults button in Options goes back to these)
+-- (the user's own settings of 2026-12-28; the Defaults button in Options goes back to these)
 local DEFAULTS = {
 	trade = true, tradeMin = 5, tradeMax = 10,      -- minutes between Trade ads (random in range)
-	yell = true, yellMin = 10, yellMax = 20,        -- minutes between yells
+	yell = false, yellMin = 10, yellMax = 20,       -- minutes between yells
 	adCount = 3,                                    -- enchants listed in each ad
 	linkBook = true,                                -- (old setting; every ad now has the book link)
 	linkEnchants = true,                            -- show the listed enchants as clickable links in Trade
@@ -23,12 +23,13 @@ local DEFAULTS = {
 	replyJitter = true,                             -- add up to a second or two at random to that delay
 	replyMissing = false,                           -- also whisper "Sorry, I don't have X" (off: only whisper about enchants I have)
 	linkBookWhisper = true,                         -- add the Enchanting book link to general/slot answers
-	replyWait = 120,                                -- seconds before answering the same person the same way again
+	replyWait = 180,                                -- seconds before answering the same person the same way again
 	convo = true,                                   -- after you whisper someone, answer every enchant they ask about
 	convoMinutes = 5,                               -- how long a conversation stays open after the last whisper
 	convoSayNo = true,                              -- in a conversation, also say "Sorry, I don't have X"
 
 	autoInvite = false,                             -- invite whisperers asking for an enchant I have (else suggest)
+	autoInviteTrade = false,                        -- invite people asking in Trade for an enchant I have (never an advertiser)
 	offer = false,                                  -- auto-whisper Trade requesters for enchants I have (else suggest)
 	suggestTrade = true,                            -- list people asking in public chat as customers
 	suggestLife = 1,                                -- minutes a customer stays in the list (whisper and Trade)
@@ -53,7 +54,7 @@ local DEFAULTS = {
 	showMinimap = true,
 	lockWindow = false,
 	moveAside = true,                               -- step aside when a WoW window opens underneath
-	scale = 1,
+	scale = 0.9,
 }
 EB.DEFAULTS = DEFAULTS
 
@@ -716,6 +717,97 @@ function EB.LooksLikeRequest(norm, raw)
 	if EB.LooksLikeAd(norm) then return false end
 	for _, w in ipairs(REQUEST_WORDS) do if hasWord(norm, w) then return true end end
 	return raw ~= nil and raw:find("?", 1, true) ~= nil
+end
+
+-- Is this message someone asking for an enchant, beyond doubt? (For automatic invites, and so that a clear
+-- request like "LF crusader, my mats" isn't taken for an ad.) Three steps:
+--   1. any sure sign of an enchanter looking for customers, or of someone buying something else: not asking;
+--   2. it opens with asking words ("LF", "WTB", "can anyone", "who has"...): asking;
+--   3. otherwise softer signs of an ad say no, and asking words anywhere say yes.
+-- Anything unsure is not asking: that person can still be listed as a customer, just not invited.
+local SELLER = { "lfw", "wts", "selling", "sale", "lf work", "looking for work", "work", "lf customers", "lf buyers", "lf tips", "lf people", "lf ppl",
+	"lf anyone", "lf any1", "lf someone who", "lf someone that", "lf some1 who", "lf more", "looking for customers", "looking for people", "looking for ppl", "looking for anyone",
+	"looking for any1", "looking for buyers", "looking for someone who", "looking for someone that", "looking to", "customers", "customer", "buyers", "buyer", "orders", "lf1m", "lf2m", "lf3m", "lf4m", "need tips", "need gold", "need money",
+	"enchanter here", "enchanter lfw", "enchanter lf", "enchanter looking", "enchanter for hire", "enchanter available", "enchanter open",
+	"enchanter on duty", "on duty", "for hire", "service", "services", "enchanting here", "enchants here", "enchants available", "enchanting available",
+	"anyone need", "anyone needs", "anyone needing", "any1 need", "any1 needs", "any1 needing", "anybody need", "anybody needs", "anybody needing",
+	"any one need", "who needs", "who need", "who wants", "who want", "who is looking", "whos looking", "anyone want", "anyone wants", "anyone wanting",
+	"any1 want", "any1 wants", "anybody want", "anybody wants", "anyone looking", "any1 looking", "anybody looking", "anyone use", "any1 use", "anyone who",
+	"people needing", "ppl needing", "people who", "ppl who", "people that", "ppl that", "that needs", "that need", "that wants", "that want",
+	"who needs it", "if you need", "if u need", "if anyone needs", "if anyone need", "you need", "u need", "do you need", "do u need", "do you want",
+	"do u want", "you want", "u want", "your mats", "ur mats", "own mats", "your own", "your gold", "ur gold", "your weapon", "your wep", "ur wep",
+	"ur weapon", "your gear", "your item", "your chest", "your boots", "tips welcome", "tips appreciated", "tip appreciated", "no tips", "tips only",
+	"tip based", "free enchants", "for free", "level my", "lvl my", "leveling my", "levelling my", "leveling enchanting", "levelling enchanting",
+	"lvling enchanting", "skill up", "skill ups", "skillup", "skillups", "skilling", "skill points", "help me level", "all my enchants", "my enchants",
+	"my enchanting", "my list", "full list", "mat list", "price list", "extra mats", "my crusader", "i enchant", "ill enchant", "i will enchant",
+	"will enchant", "i can do", "i can enchant", "i do", "we can", "we do", "ive got", "i got", "i have", "got it", "have it", "got the formula",
+	"got the recipe", "have the formula", "have the recipe", "formula", "recipe", "recipes", "pattern", "plans", "max enchanter", "maxed enchanter",
+	"300 enchanter", "enchanter 300", "cheap", "cheapest", "fee", "come get", "get your", "whisper me for", "more whisper me", "have mats whisper me",
+	"need an enchant i do", "legacy point", "will port", "port to you", "while i wait", "also doing", "shard", "shards", "dust", "essence", "essences",
+	"guild", "recruiting", "lf 2 m", "lf 1 m", "lf 3 m", "lf 4 m", "lfm", "lfg", "dps", "tank", "healer", "heals" }
+-- "I have mats" is a customer talking; taken out before the seller signs are looked for
+local MY_MATS = { "i have all the mats", "i have the mats", "i have all mats", "i have mats", "i got all the mats", "i got the mats", "i got all mats",
+	"i got mats", "ive got all the mats", "ive got the mats", "ive got mats", "i have my own mats", "i have own mats", "my own mats", "i have materials", "i have the materials" }
+local OPENERS = { "lf", "lf1", "lf 1", "lfe", "looking for", "looking 4", "wtb", "buying", "want to buy", "i need", "who can", "who has", "who got",
+	"can someone", "can some1", "can anyone", "can any1", "can anybody", "can any", "can i get", "could someone", "could anyone", "could any1",
+	"any enchanter", "any enchanters", "any chanter", "any chanters", "any ench", "any enchs", "anyone have", "anyone has", "anyone got",
+	"anyone able", "anyone do", "anyone can", "anyone with", "anyone in", "anyone on", "anyone around", "anyone online", "any1 have", "any1 has",
+	"any1 got", "any1 able", "any1 do", "any1 can", "any1 with", "any1 in", "any1 on", "anybody have", "anybody has", "anybody got", "anybody able",
+	"anybody do", "anybody can", "does anyone have", "does any1 have", "does anybody have", "is there an enchanter", "is there any enchanter",
+	"is there a enchanter", "someone enchant", "some1 enchant", "seeking", "paying", "how much for", "enchanter needed", "enchanter wanted",
+	"chanter needed", "enchanter with", "enchanter for" }
+local FILLERS = { plz = true, pls = true, please = true, hey = true, hi = true, yo = true, ok = true, so = true, guys = true, hello = true, sup = true }
+local ASKING = { "lf", "looking for", "wtb", "want to buy", "i need", "need an enchanter", "need a enchanter", "need enchanter", "need a chanter",
+	"need someone", "need some1", "who can", "can someone", "can some1", "can anyone", "can any1", "can anybody", "any enchanter", "any enchanters",
+	"any chanter", "any chanters", "anyone have", "anyone has", "anyone got", "any1 have", "any1 has", "any1 got", "anybody have", "anybody has",
+	"anybody got", "who has", "who got", "anyone able", "any1 able", "is there an enchanter", "enchanter needed", "enchanter wanted" }
+local SOFT_AD = { "offering", "offer", "for tips", "for tip", "for a tip", "free", "price", "prices", "i can", "doing", "can do", "have all", "got all",
+	"all enchants", "most enchants", "available", "open", "my mats", "enchants for", "at the bank", "bank" }
+-- signs of an ad that count even when the message opens like a request ("who can use a free fiery enchant?")
+local AD_SIGNS = { "free", "cast", "casts", "casting", "no charge", "for tips", "on offer", "available", "offering", "doing", "the next", "first",
+	"tonight", "tonite", "now at", "before i log", "logging", "log off", "few more", "one more", "more ppl", "more people", "dump", "run out",
+	"one of the few", "who has it", "from me", "to me", "come to", "come find", "bring", "your orbs", "your business", "your attention",
+	"weapons to enchant", "to enchant your", "let me", "lets me", "confirm", "beat", "price", "prices", "half", "cheaper", "robbing", "spamming",
+	"bored", "guinea", "win win", "line up", "compete", "say no", "reason not" }
+local PAYING = { "tip", "tips", "tipping", "pay", "paying", "will tip", "budget" }
+local NEED_SIGNS = { "my", "i", "tip", "tips", "tipping", "paying", "pay", "mats", "pls", "plz", "please", "enchanter", "chanter", "ench" }
+
+local function startsWith(head, phrase) return head:sub(1, #phrase + 2) == " " .. phrase .. " " end
+
+function EB.IsAsking(norm, raw)
+	if type(raw) == "string" then
+		-- only an enchanter can link an enchant or a profession book; an item link is someone buying or selling a thing
+		if raw:find("|Henchant:", 1, true) or raw:find("|Htrade:", 1, true) or raw:find("|Hspell:", 1, true) or raw:find("|Hitem:", 1, true) then return false end
+	end
+	for _, w in ipairs(MY_MATS) do
+		local at = norm:find(" " .. w .. " ", 1, true)
+		if at then norm = norm:sub(1, at) .. "mats" .. norm:sub(at + #w + 1) end
+	end
+	for _, w in ipairs(SELLER) do if hasWord(norm, w) then return false end end
+	for _, w in ipairs(AD_SIGNS) do if hasWord(norm, w) then return false end end
+	-- a price ("5g", "50s") with no word about tipping or paying is a seller's price
+	if norm:find(" %d+ [gs] ") or norm:find(" %d+ gold ") or norm:find(" %d+ silver ") then
+		local paying = false
+		for _, w in ipairs(PAYING) do if hasWord(norm, w) then paying = true break end end
+		if not paying then return false end
+	end
+
+	local head = norm
+	while true do
+		local first = head:match("^ (%S+) ")
+		if first and FILLERS[first] then head = head:sub(#first + 2) else break end
+	end
+	-- "Need crusader on my sword" asks. "Need crusader? pst" and "Need crusader, fiery or agi - whisper me" are ads.
+	if startsWith(head, "need") or startsWith(head, "needing") then
+		if raw and raw:find("?", 1, true) then return false end
+		for _, w in ipairs(SOFT_AD) do if hasWord(norm, w) then return false end end
+		for _, w in ipairs(NEED_SIGNS) do if hasWord(norm, w) then return true end end
+		return false
+	end
+	for _, w in ipairs(OPENERS) do if startsWith(head, w) then return true end end
+	for _, w in ipairs(SOFT_AD) do if hasWord(norm, w) then return false end end
+	for _, w in ipairs(ASKING) do if hasWord(norm, w) then return true end end
+	return false
 end
 
 function EB.MentionsEnchanting(norm)
