@@ -685,12 +685,101 @@ function EB.SaysOtherCity(norm, raw)
 	return not (mine and named[mine])
 end
 
+-- "Any suggestions for a glove enchant on a mage?": no enchant named, an item named, and they want advice.
+-- The answer is your own enchants for that item, the ones that suit the class they named first.
+local ADVICE_WORDS = { "suggestions", "suggestion", "suggest", "recommend", "recommendation", "recommendations", "recommended", "advice", "best", "good",
+	"what enchant", "what enchants", "which enchant", "which enchants", "what ench", "which ench", "what should i", "what do i", "what to put", "what to get", "ideas", "bis" }
+local ADVICE_NOT = { "lfw", "wts", "selling", "i can do", "i enchant", "enchanter here", "my enchants", "your mats", "ur mats", "customers", "free", "trainer",
+	"formula", "recipe", "guild", "recruiting", "leveling enchanting", "levelling enchanting", "skill up", "skill ups" }
+local CASTER = { spellpower = true, intellect = true, spirit = true, mp5 = true }
+local MELEE = { agility = true, strength = true, haste = true, crit = true, weapondamage = true }
+local function with(base, more) local t = {} for k in pairs(base) do t[k] = true end for _, k in ipairs(more) do t[k] = true end return t end
+local CLASS_STATS = {
+	mage = with(CASTER, { "firedmg", "frostdmg", "arcanedmg" }),
+	warlock = with(CASTER, { "shadowdmg", "firedmg" }),
+	priest = with(CASTER, { "healing", "shadowdmg", "holydmg" }),
+	healer = with(CASTER, { "healing" }),
+	caster = with(CASTER, { "firedmg", "frostdmg", "arcanedmg", "shadowdmg", "naturedmg", "holydmg", "healing" }),
+	paladin = with(CASTER, { "healing", "holydmg", "strength", "defense", "block", "threat", "haste", "crit", "weapondamage" }),
+	shaman = with(CASTER, { "healing", "naturedmg", "firedmg", "frostdmg", "agility", "strength", "haste", "crit", "weapondamage" }),
+	druid = with(CASTER, { "healing", "naturedmg", "arcanedmg", "agility", "strength", "haste", "crit", "dodge", "threat" }),
+	warrior = with(MELEE, { "defense", "block", "dodge", "threat" }),
+	tank = with(MELEE, { "defense", "block", "dodge", "threat" }),
+	rogue = with(MELEE, { "dodge" }),
+	hunter = with(MELEE, { "intellect" }),
+	melee = with(MELEE, {}),
+}
+local CLASS_WORDS = { mage = "mage", mages = "mage", warlock = "warlock", lock = "warlock", priest = "priest", healer = "healer", healing = "healer", resto = "healer",
+	holy = "healer", caster = "caster", casters = "caster", paladin = "paladin", pally = "paladin", pala = "paladin", shaman = "shaman", shammy = "shaman", sham = "shaman",
+	druid = "druid", warrior = "warrior", warr = "warrior", war = "warrior", tank = "tank", prot = "tank", rogue = "rogue", hunter = "hunter", melee = "melee" }
+-- good on anyone
+local ANY_CLASS = { stamina = true, allstats = true, health = true, armor = true, allres = true, fireres = true, natureres = true, frostres = true, shadowres = true, arcaneres = true }
+local GATHERING = { fishing = true, herbalism = true, mining = true, skinning = true }
+
+-- nil when the message isn't asking for advice; else { ids = your enchants to suggest (best first), slot = "gloves", class = "mage" or nil }
+function EB.AdviceFor(norm, raw, slots, info, ids)
+	if (ids and #ids > 0) or not slots or not next(slots) then return nil end
+	if type(raw) == "string" and (raw:find("|Henchant:", 1, true) or raw:find("|Htrade:", 1, true) or raw:find("|Hitem:", 1, true)) then return nil end
+	local asks = false
+	for _, w in ipairs(ADVICE_WORDS) do if norm:find(" " .. w .. " ", 1, true) then asks = true break end end
+	if not asks then return nil end
+	for _, w in ipairs(ADVICE_NOT) do if norm:find(" " .. w .. " ", 1, true) then return nil end end
+	local class
+	for word in norm:gmatch("%S+") do if CLASS_WORDS[word] then class = CLASS_WORDS[word] break end end
+	local suits = class and CLASS_STATS[class]
+	local fits, anyone = {}, {}
+	for _, e in ipairs(EB.Ranked(false)) do
+		local r = EB.db.recipes[e.id]
+		if r and r.learned and r.slot and slots[r.slot] then
+			local good, neutral, gather = false, false, false
+			for _, st in ipairs(r.stats or {}) do
+				if GATHERING[st.s] then gather = true end
+				if suits and suits[st.s] then good = true end
+				if ANY_CLASS[st.s] then neutral = true end
+			end
+			if #(r.stats or {}) == 0 then neutral = true end   -- riding skill, movement speed and the like
+			if not gather then
+				if not suits or good then fits[#fits + 1] = e.id elseif neutral then anyone[#anyone + 1] = e.id end
+			end
+		end
+	end
+	for _, id in ipairs(anyone) do fits[#fits + 1] = id end
+	-- of two that give the same single thing ("+7 Agility", "+15 Agility"), only the bigger is worth suggesting
+	local top = {}
+	for _, id in ipairs(fits) do
+		local st = EB.db.recipes[id].stats or {}
+		if #st == 1 and type(st[1].n) == "number" and (not top[st[1].s] or st[1].n > top[st[1].s]) then top[st[1].s] = st[1].n end
+	end
+	local kept = {}
+	for _, id in ipairs(fits) do
+		local st = EB.db.recipes[id].stats or {}
+		if not (#st == 1 and type(st[1].n) == "number" and st[1].n < top[st[1].s]) then kept[#kept + 1] = id end
+	end
+	fits = kept
+	while #fits > 4 do fits[#fits] = nil end
+	return { ids = fits, slot = (info and info.slotText) or "that", class = class }
+end
+
 function EB.OnPublic(text, sender, guid)
-	local ids, norm, _, info = EB.MatchEnchants(text)
+	local ids, norm, slots, info = EB.MatchEnchants(text)
 	local wantsEnchanter = EB.MentionsEnchanting(norm)
 	if #ids == 0 and not wantsEnchanter and not info.specific then return end
-	local asking = EB.IsAsking(norm, text)   -- clearly a customer, even with "my mats" or "I have mats" in it
-	if not asking and not EB.LooksLikeRequest(norm, text) then return end
+	-- asking what to put on an item: suggest your own enchants for it
+	local advice = not info.specific and EB.AdviceFor(norm, text, slots, info, ids)
+	if advice then
+		if not EB.HasLearned() or #advice.ids == 0 then return end
+		local o = EB.db.opts
+		if o.offer or o.suggestTrade then EB.NoteWant(sender, advice.ids, "trade", text, guid) end
+		if o.suggestTrade then EB.Suggest(sender, advice.ids, "trade", text, guid) end
+		if o.offer and canReply(sender, "offer") then
+			Whisper(sender, fit(fill("slot", { slot = advice.slot, enchants = joinNames(advice.ids, false, nil, nil, true) })), "offerDelay")
+		end
+		return
+	end
+	-- Only someone clearly asking for an enchant is a customer. An enchanter offering ("anyone want free X?"),
+	-- a linked enchant, a price list or plain talk about enchants is nobody's request: not counted, not listed.
+	local asking = EB.IsAsking(norm, text)
+	if not asking then return end
 
 	for _, id in ipairs(ids) do EB.AddDemand(id, sender, 1 / #ids, nil, text) end
 

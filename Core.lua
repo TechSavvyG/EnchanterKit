@@ -744,7 +744,7 @@ local SELLER = { "lfw", "wts", "selling", "sale", "lf work", "looking for work",
 	"got the recipe", "have the formula", "have the recipe", "formula", "recipe", "recipes", "pattern", "plans", "max enchanter", "maxed enchanter",
 	"300 enchanter", "enchanter 300", "cheap", "cheapest", "fee", "come get", "get your", "whisper me for", "more whisper me", "have mats whisper me",
 	"need an enchant i do", "legacy point", "will port", "port to you", "while i wait", "also doing", "shard", "shards", "dust", "essence", "essences",
-	"guild", "recruiting", "lf 2 m", "lf 1 m", "lf 3 m", "lf 4 m", "lfm", "lfg", "dps", "tank", "healer", "heals" }
+	"guild", "recruiting", "trainer", "train", "teach", "tailor", "blacksmith", "alchemist", "transmute", "bar", "bars", "rod", "ubrs", "lbrs", "better than", "not buying", "just asking", "tell me", "de", "disenchant", "disenchants", "disenchanting", "disenchanted", "lf 2 m", "lf 1 m", "lf 3 m", "lf 4 m", "lfm", "lfg", "dps", "tank", "healer", "heals" }
 -- "I have mats" is a customer talking; taken out before the seller signs are looked for
 local MY_MATS = { "i have all the mats", "i have the mats", "i have all mats", "i have mats", "i got all the mats", "i got the mats", "i got all mats",
 	"i got mats", "ive got all the mats", "ive got the mats", "ive got mats", "i have my own mats", "i have own mats", "my own mats", "i have materials", "i have the materials" }
@@ -755,7 +755,8 @@ local OPENERS = { "lf", "lf1", "lf 1", "lfe", "looking for", "looking 4", "wtb",
 	"any1 got", "any1 able", "any1 do", "any1 can", "any1 with", "any1 in", "any1 on", "anybody have", "anybody has", "anybody got", "anybody able",
 	"anybody do", "anybody can", "does anyone have", "does any1 have", "does anybody have", "is there an enchanter", "is there any enchanter",
 	"is there a enchanter", "someone enchant", "some1 enchant", "seeking", "paying", "how much for", "enchanter needed", "enchanter wanted",
-	"chanter needed", "enchanter with", "enchanter for" }
+	"chanter needed", "enchanter with", "enchanter for", "would any", "would anyone", "would someone", "would some1", "can a", "can an", "can sum1",
+	"some1 do", "someone do", "sum1 do", "some1 put", "someone put", "is there a chanter", "is there any chanter", "is there an chanter", "someone pls", "some1 pls", "someone please", "some1 plz", "someone plz" }
 local FILLERS = { plz = true, pls = true, please = true, hey = true, hi = true, yo = true, ok = true, so = true, guys = true, hello = true, sup = true }
 local ASKING = { "lf", "looking for", "wtb", "want to buy", "i need", "need an enchanter", "need a enchanter", "need enchanter", "need a chanter",
 	"need someone", "need some1", "who can", "can someone", "can some1", "can anyone", "can any1", "can anybody", "any enchanter", "any enchanters",
@@ -766,13 +767,69 @@ local SOFT_AD = { "offering", "offer", "for tips", "for tip", "for a tip", "free
 -- signs of an ad that count even when the message opens like a request ("who can use a free fiery enchant?")
 local AD_SIGNS = { "free", "cast", "casts", "casting", "no charge", "for tips", "on offer", "available", "offering", "doing", "the next", "first",
 	"tonight", "tonite", "now at", "before i log", "logging", "log off", "few more", "one more", "more ppl", "more people", "dump", "run out",
-	"one of the few", "who has it", "from me", "to me", "come to", "come find", "bring", "your orbs", "your business", "your attention",
+	"one of the few", "from me", "to me", "come to", "come find", "bring", "your orbs", "your business", "your attention",
 	"weapons to enchant", "to enchant your", "let me", "lets me", "confirm", "beat", "price", "prices", "half", "cheaper", "robbing", "spamming",
 	"bored", "guinea", "win win", "line up", "compete", "say no", "reason not" }
 local PAYING = { "tip", "tips", "tipping", "pay", "paying", "will tip", "budget" }
 local NEED_SIGNS = { "my", "i", "tip", "tips", "tipping", "paying", "pay", "mats", "pls", "plz", "please", "enchanter", "chanter", "ench" }
 
 local function startsWith(head, phrase) return head:sub(1, #phrase + 2) == " " .. phrase .. " " end
+
+-- "on my sword", "enchant my cloak": the speaker's own gear, which only a customer talks about
+local OWN_GEAR = { "for me", "enchant me", "ench me", "on my", "to my", "onto my", "enchant my", "ench my", "enchnat my", "chant my", "do my", "for my weapon", "for my wep", "for my sword",
+	"for my chest", "for my boots", "for my cloak", "for my gloves", "for my bracers", "for my staff", "for my 2 h", "for my twohander", "for my offhand",
+	"my sword", "my axe", "my mace", "my staff", "my dagger", "my daggers", "my bow", "my weapon", "my wep", "my twohander", "my onehander", "my offhand",
+	"my chest", "my robe", "my boots", "my cloak", "my cape", "my gloves", "my bracers", "my bracer", "my shield" }
+-- with their own gear named, only these still make it an enchanter's line (or a boast, or a thank-you)
+local OWN_GEAR_NOT = { "lfw", "wts", "selling", "sold", "i can do", "i can enchant", "i enchant", "ill enchant", "i will enchant", "enchanter here", "enchanter lfw",
+	"my enchants", "my enchanting", "all my enchants", "skill up", "skill ups", "skillup", "skillups", "free enchants", "trade me", "tip me", "trainer", "ubrs", "transmute", "level my", "lvl my", "leveling my", "levelling my", "lf customers", "customers", "just got", "finally got",
+	"got my", "i got", "ive got", "now have", "proc", "procs", "thinking", "swap", "grats", "gz", "thanks", "thank", "thx", "ty for", "love", "loving", "check out", "look at", "lfg", "lfm", "guild",
+	"recruiting", "de", "disenchant", "disenchanting", "formula", "recipe", "is it worth", "worth it", "better than", "or should", "should i" }
+local OWN_GEAR_ASK = { "want", "wanna", "need", "needs", "needing", "lf", "wtb", "looking", "can", "could", "would", "anyone", "any1", "anybody", "someone", "some1",
+	"sum1", "pls", "plz", "please", "enchanter", "enchanters", "chanter", "chanters", "tip", "tips", "tipping", "pay", "paying", "mats", "who", "get", "put" }
+-- buying words that open a message: "your mats" and a price are then the buyer's talk, unless it's materials or a formula they're after
+local BUY_OPENERS = { "wtb", "buying", "want to buy", "paying", "how much for", "how much is", "how much to" }
+local BUY_NOT = { "orb", "orbs", "dust", "essence", "essences", "shard", "shards", "crystal", "crystals", "formula", "recipe", "recipes", "pattern", "rod", "enchanting mats",
+	"enchant mats", "ench mats", "stack", "stacks", "each", "per", "lfw", "wts", "selling", "de", "disenchant", "guild", "lfg", "lfm", "customers", "will enchant",
+	"your gold", "ur gold", "for free", "bar", "bars", "transmute", "rod", "trainer", "enchanter here", "i can do", "i enchant", "my enchants", "tips welcome", "tips appreciated" }
+-- looking for an enchanter in so many words
+local SEEK_OPEN = { "lf enchanter", "lf an enchanter", "lf a enchanter", "lf chanter", "lf a chanter", "lf ench", "lfe", "lf any enchanter", "looking for enchanter",
+	"looking for an enchanter", "looking for a enchanter", "looking for chanter", "looking for a chanter", "lookin for chanter", "lookin for enchanter", "lookin for a chanter",
+	"lookin for an enchanter", "need enchanter", "need an enchanter", "need a enchanter", "need a chanter", "need chanter", "need enchant", "need ench", "search enchanter",
+	"i search enchanter", "i search an enchanter", "searching enchanter", "enchanter needed", "enchanter wanted", "chanter needed" }
+local SEEK_ANY = { "any enchanter", "any enchanters", "any chanter", "any chanters" }
+local SEEK_NOT = { "formula", "formulas", "teach", "sell me", "de", "disenchant", "disenchanting", "disenchants", "guild", "recruiting", "lfw", "wts", "selling", "customers", "trainer", "ubrs", "lbrs", "lfg", "lfm",
+	"any enchanter want", "any enchanters want", "any enchanter need", "any enchanters need", "any enchanter know", "any enchanters know", "any enchanter have a spare",
+	"any enchanter selling", "any enchanters selling", "better than", "rod", "transmute", "enchanter here", "enchanter lf", "enchanter lfw" }
+-- words of someone who pays: an enchanter looking for customers never says them
+local PAYER = { "will pay", "would pay", "happily pay", "i pay", "ill pay", "i will pay", "can pay", "paying", "will tip", "i tip", "ill tip", "i will tip", "tipping",
+	"i give", "small tip", "good tip", "big tip", "nice tip", "tip included", "mats and tip", "mats n tip", "tip ready", "pay a fee", "pay well" }
+local MAT_WORDS = { shard = true, shards = true, dust = true, dusts = true, essence = true, essences = true, orb = true, orbs = true, mats = true, materials = true,
+	material = true, crystal = true, crystals = true }
+-- "have 4 large brilliant shards", "got the dust": a customer saying what they bring. Read as "mats".
+local function ownMats(norm)
+	for _, verb in ipairs({ "have", "got", "with" }) do
+		local from = 1
+		while true do
+			local a, b = norm:find(" " .. verb .. " ", from, true)
+			if not a then break end
+			local rest, n, stop = norm:sub(b + 1), 0, nil
+			for word in rest:gmatch("%S+") do
+				n = n + 1
+				if MAT_WORDS[word] then stop = n break end
+				if n >= 6 then break end
+			end
+			if stop then
+				local e, k = b, 0
+				for ws, we in rest:gmatch("()%S+()") do k = k + 1 if k == stop then e = b + we - 1 break end end
+				norm = norm:sub(1, a) .. "mats" .. norm:sub(e + 1)
+				b = a
+			end
+			from = b
+		end
+	end
+	return norm
+end
 
 function EB.IsAsking(norm, raw)
 	if type(raw) == "string" then
@@ -783,6 +840,48 @@ function EB.IsAsking(norm, raw)
 		local at = norm:find(" " .. w .. " ", 1, true)
 		if at then norm = norm:sub(1, at) .. "mats" .. norm:sub(at + #w + 1) end
 	end
+	-- their own gear ("crusader on my sword"): a customer, whatever else they say about free, tips or prices
+	local own = false
+	for _, w in ipairs(OWN_GEAR) do if hasWord(norm, w) then own = true break end end
+	if own then
+		local no = false
+		for _, w in ipairs(OWN_GEAR_NOT) do if hasWord(norm, w) then no = true break end end
+		if not no then
+			if raw and raw:find("?", 1, true) then return true end
+			for _, w in ipairs(OWN_GEAR_ASK) do if hasWord(norm, w) then return true end end
+		end
+	end
+	-- "WTB crusader, your mats, name your price": opens as a buyer
+	do
+		local head = norm
+		while true do
+			local first = head:match("^ (%S+) ")
+			if first and FILLERS[first] then head = head:sub(#first + 2) else break end
+		end
+		-- what a customer says about a formula or a price is not an enchanter's talk
+		norm = norm:gsub(" you have the formula ", " "):gsub(" u have the formula ", " "):gsub(" your formula ", " "):gsub(" ur formula ", " ")
+		norm = norm:gsub(" (with [%w ]-) formula ", " %1 "):gsub(" pst w price ", " "):gsub(" pst with price ", " "):gsub(" w price ", " "):gsub(" with price ", " ")
+		norm = norm:gsub(" name ur price ", " "):gsub(" name your price ", " "):gsub(" ur price ", " "):gsub(" your price ", " ")
+		local buying = false
+		for _, w in ipairs(BUY_OPENERS) do if startsWith(head, w) then buying = true break end end
+		for _, w in ipairs(PAYER) do if hasWord(norm, w) then buying = true break end end
+		local seeking = false
+		for _, w in ipairs(SEEK_OPEN) do if startsWith(head, w) then seeking = true break end end
+		for _, w in ipairs(SEEK_ANY) do if hasWord(norm, w) then seeking = true break end end
+		-- "Need an enchanter? I'm your guy": the question mark right after makes it an advert
+		if seeking and type(raw) == "string" and raw:lower():find("^%s*need%s+an?%s+e?n?chant%a*%s*%?") then seeking = false end
+		if seeking then
+			local no = false
+			for _, w in ipairs(SEEK_NOT) do if hasWord(norm, w) then no = true break end end
+			if not no then return true end
+		end
+		if buying then
+			local no = false
+			for _, w in ipairs(BUY_NOT) do if hasWord(norm, w) then no = true break end end
+			if not no then return true end
+		end
+	end
+	norm = ownMats(norm)
 	for _, w in ipairs(SELLER) do if hasWord(norm, w) then return false end end
 	for _, w in ipairs(AD_SIGNS) do if hasWord(norm, w) then return false end end
 	-- a price ("5g", "50s") with no word about tipping or paying is a seller's price
@@ -799,11 +898,17 @@ function EB.IsAsking(norm, raw)
 	end
 	-- "Need crusader on my sword" asks. "Need crusader? pst" and "Need crusader, fiery or agi - whisper me" are ads.
 	if startsWith(head, "need") or startsWith(head, "needing") then
+		-- "need +3 agi cloak, any1?" still asks
+		local tail = norm:sub(-9)
+		if tail:find(" any1 $") or tail:find(" anyone $") or norm:sub(-9) == " anybody " then return true end
 		if raw and raw:find("?", 1, true) then return false end
 		for _, w in ipairs(SOFT_AD) do if hasWord(norm, w) then return false end end
 		for _, w in ipairs(NEED_SIGNS) do if hasWord(norm, w) then return true end end
+		-- a bare "need +7 agi gloves": one thing wanted, nobody told to whisper
+		if not hasWord(norm, "or") and not hasWord(norm, "whisper me") and not hasWord(norm, "w me") and not hasWord(norm, "pst me") and not hasWord(norm, "and") then return true end
 		return false
 	end
+	if (head == " enchanter " or head == " chanter " or head == " enchanters " or head == " ench ") and raw and raw:find("?", 1, true) then return true end
 	for _, w in ipairs(OPENERS) do if startsWith(head, w) then return true end end
 	for _, w in ipairs(SOFT_AD) do if hasWord(norm, w) then return false end end
 	for _, w in ipairs(ASKING) do if hasWord(norm, w) then return true end end
