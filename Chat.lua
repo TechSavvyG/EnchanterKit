@@ -627,6 +627,64 @@ function EB.AutoInvite(name)
 	return true
 end
 
+-- A request that names a city ("LF enchanter in SW") from someone in another city than you: no automatic invite.
+-- Short names that are also words ("if", "darn") only count next to a place word, at the very end, or as capitals.
+local CITY_WORDS = {
+	[1453] = { "stormwind", "sw" },
+	[1454] = { "orgrimmar", "org", "orgri" },
+	[1455] = { "ironforge" },
+	[1456] = { "thunder bluff", "thunderbluff", "tb" },
+	[1457] = { "darnassus" },
+	[1458] = { "undercity", "uc" },
+}
+local CITY_SHORT = { [1455] = "if", [1457] = "darn" }
+local PLACE_BEFORE = { "in", "at", "im in", "to", "near", "inside" }
+local PLACE_AFTER = { "bank", "ah", "bridge", "auction house", "mailbox", "inn", "gates", "gate" }
+local function namesShort(norm, raw, word)
+	for _, b in ipairs(PLACE_BEFORE) do if norm:find(" " .. b .. " " .. word .. " ", 1, true) then return true end end
+	for _, a in ipairs(PLACE_AFTER) do if norm:find(" " .. word .. " " .. a .. " ", 1, true) then return true end end
+	if norm:sub(-(#word + 2)) == " " .. word .. " " then return true end
+	-- written in capitals in a message that isn't all capitals
+	if type(raw) == "string" and raw:find("%l") and raw:find("%f[%a]" .. word:upper() .. "%f[%A]") then return true end
+	return false
+end
+-- the city maps a message names, or nil when it names none
+function EB.CitiesNamed(norm, raw)
+	local named
+	for map, words in pairs(CITY_WORDS) do
+		for _, w in ipairs(words) do
+			if norm:find(" " .. w .. " ", 1, true) then named = named or {} named[map] = true end
+		end
+	end
+	for map, w in pairs(CITY_SHORT) do
+		if namesShort(norm, raw, w) then named = named or {} named[map] = true end
+	end
+	return named
+end
+-- the city map you're standing in: a number, false when you're in no city, nil when the game won't say
+function EB.MyCity()
+	if not (C_Map and C_Map.GetBestMapForUnit) then return nil end
+	local ok, city = pcall(function()
+		local map = C_Map.GetBestMapForUnit("player")
+		for _ = 1, 5 do
+			if not map or map == 0 or isSecret(map) then return false end
+			if CITY_WORDS[map] then return map end
+			local info = C_Map.GetMapInfo and C_Map.GetMapInfo(map)
+			map = info and info.parentMapID
+		end
+		return false
+	end)
+	if ok then return city end
+end
+-- true when the message says which city they're in and it isn't yours
+function EB.SaysOtherCity(norm, raw)
+	local named = EB.CitiesNamed(norm, raw)
+	if not named then return false end
+	local mine = EB.MyCity()
+	if mine == nil then return false end
+	return not (mine and named[mine])
+end
+
 function EB.OnPublic(text, sender, guid)
 	local ids, norm, _, info = EB.MatchEnchants(text)
 	local wantsEnchanter = EB.MentionsEnchanting(norm)
@@ -649,6 +707,7 @@ function EB.OnPublic(text, sender, guid)
 	end
 	-- automatic invites: only for the Trade channel, and only someone clearly asking
 	local inviting = EB.db.opts.autoInviteTrade and #have > 0 and asking and type(EB.asking) == "table" and EB.asking.how == "trade"
+		and not EB.SaysOtherCity(norm, text)   -- they said which city, and it isn't mine
 	if #have > 0 and (EB.db.opts.offer or EB.db.opts.suggestTrade or inviting) then EB.NoteWant(sender, have, "trade", text, guid) end
 	if EB.db.opts.suggestTrade then EB.Suggest(sender, have, "trade", text, guid) end
 	if inviting then EB.AutoInvite(sender) end
